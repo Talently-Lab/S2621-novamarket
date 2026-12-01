@@ -1,9 +1,23 @@
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
 import Order from "../models/Order.js";
+import User from "../models/User.js";
 import { sendError } from "../utils/apiError.js";
 
-const mapOrder = (order) => ({
+const mapCustomer = (user) => {
+  if (!user) {
+    return null;
+  }
+
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    lastName: user.lastName,
+    email: user.email,
+  };
+};
+
+const mapOrder = (order, customer) => ({
   id: order._id.toString(),
   items: order.items.map((item) => ({
     productId: item.productId.toString(),
@@ -15,7 +29,22 @@ const mapOrder = (order) => ({
   total: order.total,
   status: order.status,
   createdAt: order.createdAt,
+  customer: mapCustomer(customer),
 });
+
+const loadCustomersById = async (orders) => {
+  const userIds = [...new Set(orders.map((order) => order.userId.toString()))];
+
+  if (userIds.length === 0) {
+    return new Map();
+  }
+
+  const users = await User.find({
+    _id: { $in: userIds },
+  }).select("name lastName email");
+
+  return new Map(users.map((user) => [user._id.toString(), user]));
+};
 
 export const createOrder = async (req, res) => {
   try {
@@ -128,9 +157,13 @@ export const createOrder = async (req, res) => {
       status: "CREATED",
     });
 
+    const customer = await User.findById(req.user.id).select(
+      "name lastName email",
+    );
+
     // 6. Devolver la orden creada.
     return res.status(201).json({
-      order: mapOrder(order),
+      order: mapOrder(order, customer),
     });
   } catch (error) {
     console.error("Error al crear orden:", error);
@@ -159,8 +192,12 @@ export const getOrders = async (req, res) => {
     const orders = await Order.find(filter)
       .sort({ createdAt: -1 });
 
+    const customersById = await loadCustomersById(orders);
+
     return res.status(200).json({
-      orders: orders.map(mapOrder)
+      orders: orders.map((order) =>
+        mapOrder(order, customersById.get(order.userId.toString())),
+      ),
     });
 
   } catch (error) {
@@ -217,9 +254,13 @@ export const getOrderById = async (req, res) => {
       );
     }
 
+    const customer = await User.findById(order.userId).select(
+      "name lastName email",
+    );
+
     // 4. Devolver la orden.
     return res.status(200).json({
-      order: mapOrder(order)
+      order: mapOrder(order, customer),
     });
 
   } catch (error) {

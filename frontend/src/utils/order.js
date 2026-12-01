@@ -32,8 +32,8 @@ function fullName(person) {
   return [person?.name, person?.lastName].filter(Boolean).join(' ');
 }
 
-// El contrato todavía no incluye datos del comprador. Si el Back los agrega (`user`, `customer` o `buyer`,
-// o campos sueltos), se muestran; si no, devuelve null y las vistas omiten la columna.
+// El resumen trae `customer` (name, lastName, email). También se aceptan `user`, `buyer`
+// o campos sueltos. Si no hay nombre ni email, devuelve null y las vistas omiten la columna.
 export function getOrderBuyer(order) {
   const person = order.user ?? order.customer ?? order.buyer;
   const source =
