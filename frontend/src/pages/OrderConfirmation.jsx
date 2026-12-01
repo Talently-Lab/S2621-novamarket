@@ -5,6 +5,7 @@ import ErrorMessage from '../components/ui/ErrorMessage';
 import Loader from '../components/ui/Loader';
 import Notice from '../components/ui/Notice';
 import useOrder from '../hooks/useOrder';
+import { getOrderBuyer } from '../utils/order';
 
 const PRIMARY_LINK_CLASSES =
   'focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-control bg-ink px-6 font-semibold text-white transition-colors hover:bg-hover active:bg-navy';
@@ -15,6 +16,7 @@ function OrderConfirmation() {
   const { id } = useParams();
   const location = useLocation();
   const { data: order, loading, error, refetch } = useOrder(id);
+  const buyer = order ? getOrderBuyer(order) : null;
 
   if (loading) {
     return <Loader label="Cargando tu pedido..." />;
@@ -70,6 +72,19 @@ function OrderConfirmation() {
           </Notice>
         )}
       </div>
+
+      {buyer && (
+        <section
+          aria-labelledby="order-buyer"
+          className="flex flex-col gap-1 rounded-card border border-border bg-white p-6"
+        >
+          <h2 id="order-buyer" className="text-sm text-muted">
+            Cliente
+          </h2>
+          {buyer.name && <p className="font-semibold text-ink">{buyer.name}</p>}
+          {buyer.email && <p className="break-all text-ink">{buyer.email}</p>}
+        </section>
+      )}
 
       <OrderDetail order={order} />
 
