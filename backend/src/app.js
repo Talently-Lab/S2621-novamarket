@@ -9,6 +9,9 @@ import ordersRoutes from "./routes/orders.routes.js";
 
 const app = express();
 
+// Una sola capa de proxy, para que el límite de intentos use la IP real.
+app.set("trust proxy", 1);
+
 // Encabezados HTTP de seguridad
 app.use(helmet());
 
