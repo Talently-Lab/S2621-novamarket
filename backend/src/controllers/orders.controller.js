@@ -10,7 +10,6 @@ const mapCustomer = (user) => {
   }
 
   return {
-    id: user._id.toString(),
     name: user.name,
     lastName: user.lastName,
     email: user.email,
@@ -149,17 +148,18 @@ export const createOrder = async (req, res) => {
       total += subtotal;
     }
 
-    // 5. Crear la orden asociada al usuario autenticado.
+    // 5. Buscar al cliente antes de crear la orden. Si esta consulta falla,
+    // el pedido no se crea y un reintento no lo duplica.
+    const customer = await User.findById(req.user.id).select(
+      "name lastName email",
+    );
+
     const order = await Order.create({
       userId: req.user.id,
       items: orderItems,
       total,
       status: "CREATED",
     });
-
-    const customer = await User.findById(req.user.id).select(
-      "name lastName email",
-    );
 
     // 6. Devolver la orden creada.
     return res.status(201).json({

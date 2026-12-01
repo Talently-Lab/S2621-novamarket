@@ -31,9 +31,9 @@ Las versiones exactas de dependencias están en `package.json` y `package-lock.j
 ### Alcance y limitaciones conocidas
 
 - **El descuento de stock todavía no está conectado al flujo de creación de pedidos** en el código revisado: `orders.controller.js` valida disponibilidad y crea la orden, pero no invoca `decrementStock`. El servicio `stock.service.js` existe y efectúa un decremento atómico condicionado a disponibilidad.
-- La respuesta actual de pedidos incluye productos, importes, estado y fecha; **no incluye los datos del cliente en el objeto de respuesta**. Esta mejora debe verificarse nuevamente cuando se integre el trabajo correspondiente.
+- La respuesta de pedidos incluye `customer` con `name`, `lastName` y `email`. No incluye el id del usuario ni la contraseña.
+- Registro y login tienen límites separados, por IP. El valor por defecto es 10 intentos cada 15 minutos (`AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`). El login solo cuenta respuestas `401`. El registro cuenta altas (`201`) y emails duplicados (`409`). Los errores de validación (`400`) no consumen el cupo. El JWT se firma y se verifica solo con `HS256`.
 - `GET /api/products` utiliza autenticación opcional: sin token permite el acceso público, pero con un token malformado, inválido o vencido puede responder `401`. Es un comportamiento conocido a considerar en pruebas de integración.
-- La mejora de validación de registro, limitación de intentos y refuerzo de JWT se encuentra en el **PR #34**, que estaba abierto en la revisión previa a la entrega; no se presenta aquí como integrada.
 - No se identificó una suite automatizada de pruebas en los scripts de `package.json`; las comprobaciones funcionales documentadas no equivalen a cobertura automatizada.
 
 ## Arquitectura
@@ -106,6 +106,8 @@ MONGODB_URI=<cadena_de_conexion_mongodb>
 JWT_SECRET=<secreto_largo_y_aleatorio>
 JWT_EXPIRES_IN=8h
 CORS_ORIGIN=http://localhost:5173
+AUTH_RATE_LIMIT_MAX=10
+AUTH_RATE_LIMIT_WINDOW_MS=900000
 ```
 
 No subir `.env` al repositorio ni compartir secretos o cadenas de conexión.
@@ -209,7 +211,7 @@ Content-Type: application/json
 }
 ```
 
-El servidor verifica IDs, cantidades enteras positivas, ausencia de productos duplicados, existencia, estado activo y stock disponible. Obtiene el precio vigente desde la base de datos y calcula subtotales y total; no confía en importes enviados por el cliente. La orden se crea con estado `CREATED` y queda asociada al usuario autenticado.
+El servidor verifica IDs, cantidades enteras positivas, ausencia de productos duplicados, existencia, estado activo y stock disponible. Obtiene el precio vigente desde la base de datos y calcula subtotales y total; no confía en importes enviados por el cliente. La orden se crea con estado `CREATED` y queda asociada al usuario autenticado. La respuesta incluye `customer` con `name`, `lastName` y `email`.
 
 **Importante:** en la versión revisada, la creación de la orden no ejecuta el descuento de stock. `decrementStock(productId, quantity, session?)` es un servicio disponible para su integración posterior.
 
@@ -217,7 +219,8 @@ El servidor verifica IDs, cantidades enteras positivas, ausencia de productos du
 
 - `helmet()` aplica encabezados HTTP de seguridad.
 - CORS utiliza `CORS_ORIGIN` (por defecto `http://localhost:5173`).
-- Las rutas privadas verifican JWT; las operaciones administrativas requieren `ADMIN`.
+- Las rutas privadas verifican JWT firmado con `HS256`; las operaciones administrativas requieren `ADMIN`.
+- `POST /api/auth/register` y `POST /api/auth/login` tienen límites de intentos independientes. Al superar el máximo responden `429` con código `TOO_MANY_REQUESTS`.
 - Los errores siguen una estructura JSON común:
 
 ```json
@@ -230,7 +233,7 @@ El servidor verifica IDs, cantidades enteras positivas, ausencia de productos du
 }
 ```
 
-`fields` es opcional. Entre los códigos utilizados se encuentran `VALIDATION_ERROR` (400), `INVALID_CREDENTIALS` (401), `INVALID_TOKEN` (401), `TOKEN_EXPIRED` (401), `FORBIDDEN` (403), `PRODUCT_NOT_FOUND` (404), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_EXISTS` (409) e `INSUFFICIENT_STOCK` (409).
+`fields` es opcional. Entre los códigos utilizados se encuentran `VALIDATION_ERROR` (400), `INVALID_CREDENTIALS` (401), `INVALID_TOKEN` (401), `TOKEN_EXPIRED` (401), `TOO_MANY_REQUESTS` (429), `FORBIDDEN` (403), `PRODUCT_NOT_FOUND` (404), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_EXISTS` (409) e `INSUFFICIENT_STOCK` (409).
 
 ## Verificación manual sugerida antes de la entrega
 
@@ -247,4 +250,4 @@ No ejecutar escrituras sobre datos de producción durante la presentación sin c
 
 ## Estado de entrega
 
-Esta documentación describe el código Backend revisado en `develop` para el MVP. Antes de cerrar el release, confirmar los PR abiertos y actualizar esta sección si se integran cambios en pedidos, stock, autenticación o datos del cliente.
+Esta documentación describe el código Backend de esta rama. El descuento de stock sigue sin estar conectado a la creación de pedidos.
